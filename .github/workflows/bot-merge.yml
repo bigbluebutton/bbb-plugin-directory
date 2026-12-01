@@ -1,7 +1,5 @@
-# The deploy bot: merges deploy requests without human review once every check
-# passes, then dispatches Publish. Woken when the verification build or the CI
-# of a PR finishes (so a merge refused while a required check was still running
-# is retried). Reads data only; never checks out or runs PR code.
+# The deploy bot (scripts/bot.js): woken when the verification build or the CI of a PR finishes.
+# Reads data only, with main checked out; never checks out or runs PR code.
 name: Bot - merge deploy requests
 on:
   workflow_run:
@@ -28,8 +26,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - run: npm ci --ignore-scripts
-      - run: node src/cli/bot-merge.js
+      - run: node scripts/bot.js
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

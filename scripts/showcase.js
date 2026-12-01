@@ -1,10 +1,9 @@
-// Static showcase for GitHub Pages, generated at build time from catalog.json:
-// no CORS needed, it stays up when the object storage is down, and every
-// plugin gets its own indexable page. Search runs over data embedded in the
-// page, never over a request to the object storage.
-
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Reads: catalog.json (--catalog). Writes: the static showcase for GitHub Pages (--out): index, one page per plugin, a copy of the catalog.
+// Frozen while it stays on Pages: only fixes of visible defects, no new feature, no test, no data format of its own.
+// Fails: when the catalog file is missing or is not JSON.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 
 const escapeHtml = (value) => String(value)
   .replaceAll('&', '&amp;')
@@ -100,7 +99,6 @@ const configSnippet = (entries) => `pluginManifests=${JSON.stringify(entries)}`;
 
 function pluginPage(plugin, catalog) {
   const latest = plugin.versions[0];
-  const vulnerable = plugin.versions.filter((v) => v.security.vulnerable);
   const stableRows = [
     ...plugin.perBbbVersion.map((r) => ({ label: `BigBlueButton ${r.bbb}`, ...r })),
     ...plugin.perSdkLine.map((r) => ({ label: `Plugin SDK line ${r.sdk}`, ...r })),
@@ -110,15 +108,12 @@ function pluginPage(plugin, catalog) {
     `<p>${escapeHtml(plugin.description)}</p>`,
     `<p>Manifest name <code>${escapeHtml(plugin.name)}</code> · Source <a href="${escapeHtml(plugin.repository)}">${escapeHtml(plugin.repository)}</a> · Maintainers ${plugin.maintainers.map((m) => `<a href="https://github.com/${escapeHtml(m)}">@${escapeHtml(m)}</a>`).join(', ')}</p>`,
   ];
-  if (vulnerable.length) {
-    sections.push(`<p class="badge warn">Vulnerable versions: ${vulnerable.map((v) => `${escapeHtml(v.version)}${v.security.fixedIn ? ` (fixed in ${escapeHtml(v.security.fixedIn)})` : ''}`).join(', ')}</p>`);
-  }
   if (plugin.status === 'production' && stableRows.length) {
     const preferred = plugin.perBbbVersion.length
       ? `${catalog.baseUrl.replace(/\/+$/, '')}/bbb/%%BBB_MAIN_VERSION%%/${plugin.id}/manifest.json`
       : `${catalog.baseUrl.replace(/\/+$/, '')}/sdk/%%HTML5_PLUGIN_SDK_MAIN_VERSION%%/${plugin.id}/manifest.json`;
     sections.push(`<h3>Install: follow your BigBlueButton version</h3>
-<p>In <code>/etc/bigbluebutton/bbb-web.properties</code> (or the <code>pluginManifests</code> parameter of <code>/create</code>). The server fills in the placeholder; the URL keeps serving the newest version compatible with your server.</p>
+<p>In <code>/etc/bigbluebutton/bbb-web.properties</code> (or the <code>pluginManifests</code> parameter of <code>/create</code>). The server fills in the placeholder; the URL serves the newest version compatible with the newest release of your line, so pin the version below in production.</p>
 <pre>${escapeHtml(configSnippet([{ url: preferred }]))}</pre>`);
   }
   if (latest && plugin.status !== 'archived') {
@@ -133,26 +128,23 @@ ${stableRows.map((r) => `<tr><td>${escapeHtml(r.label)}</td><td>${escapeHtml(r.v
 </tbody></table>`);
   }
   sections.push(`<h3>Versions</h3>
-<table><thead><tr><th>Version</th><th>Requires SDK</th><th>Source</th><th>sha256</th><th>Status</th></tr></thead><tbody>
+<table><thead><tr><th>Version</th><th>Requires SDK</th><th>Source</th><th>sha256</th></tr></thead><tbody>
 ${plugin.versions.map((v) => `<tr>
 <td><a href="${escapeHtml(v.manifestUrl)}">${escapeHtml(v.version)}</a></td>
 <td><code>${escapeHtml(v.requiredSdkVersion)}</code></td>
 <td><a href="${escapeHtml(plugin.repository)}/tree/${escapeHtml(v.commit)}">${escapeHtml(v.tag)}</a> <code>${escapeHtml(v.commit.slice(0, 12))}</code><br><a href="${escapeHtml(v.contractUrl)}">contract</a></td>
 <td class="hash">manifest <code>${escapeHtml(v.manifestSha256)}</code><br>bundle <code>${escapeHtml(v.bundleSha256)}</code></td>
-<td>${v.security.vulnerable ? `<span class="badge warn">vulnerable</span>${v.security.fixedIn ? ` fixed in ${escapeHtml(v.security.fixedIn)}` : ''}` : 'ok'}</td>
-</tr>`).join('\n') || '<tr><td colspan="5">No version published yet.</td></tr>'}
+</tr>`).join('\n') || '<tr><td colspan="4">No version published yet.</td></tr>'}
 </tbody></table>`);
   return page({ title: `${plugin.id} - BigBlueButton Plugin Directory`, body: sections.join('\n'), rootPath: '../' });
 }
 
-/** Writes the site into `outDir`. */
-export function buildShowcase(catalog, outDir) {
-  mkdirSync(join(outDir, 'plugins'), { recursive: true });
-  writeFileSync(join(outDir, 'style.css'), STYLE.trimStart());
-  writeFileSync(join(outDir, 'index.html'), indexPage(catalog));
-  writeFileSync(join(outDir, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`);
-  writeFileSync(join(outDir, '.nojekyll'), '');
-  for (const plugin of catalog.plugins) writeFileSync(join(outDir, 'plugins', `${plugin.id}.html`), pluginPage(plugin, catalog));
-}
-
-export { escapeHtml };
+const { values } = parseArgs({ options: { catalog: { type: 'string', default: 'out/catalog.json' }, out: { type: 'string', default: 'out/site' } } });
+const catalog = JSON.parse(readFileSync(values.catalog, 'utf8'));
+mkdirSync(join(values.out, 'plugins'), { recursive: true });
+writeFileSync(join(values.out, 'style.css'), STYLE.trimStart());
+writeFileSync(join(values.out, 'index.html'), indexPage(catalog));
+writeFileSync(join(values.out, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`);
+writeFileSync(join(values.out, '.nojekyll'), '');
+for (const plugin of catalog.plugins) writeFileSync(join(values.out, 'plugins', `${plugin.id}.html`), pluginPage(plugin, catalog));
+console.log(`Showcase written to ${values.out} (${catalog.plugins.length} plugin page(s))`);
