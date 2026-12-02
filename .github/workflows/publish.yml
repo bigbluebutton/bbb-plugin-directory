@@ -1,5 +1,5 @@
 # plan (no secret) -> build of the versions still missing (no secret) -> publish (the only job with the
-# bucket key; idempotent) -> pages (the showcase, while it stays on Pages). Dispatched by the deploy bot,
+# bucket key; idempotent) -> pages (the showcase). Dispatched by the deploy bot,
 # started by a push under plugins/ (a human merge) or by hand.
 name: Publish
 on:

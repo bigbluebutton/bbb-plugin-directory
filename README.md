@@ -3,8 +3,8 @@
 The official list of BigBlueButton plugins endorsed by the project. This repository builds every
 official plugin centrally, publishes the files to object storage (S3-compatible) with the sha256 of
 each version, and serves `catalog.json` from there. Plugins have no CD and hold no credentials: the
-`publish` job of this repository holds the only write key. A showcase page is generated on GitHub Pages
-for now; plugins and the catalog are never served from Pages.
+`publish` job of this repository holds the only write key. A showcase page is generated on GitHub Pages;
+plugins and the catalog are never served from Pages.
 
 ## Installing a plugin (sysadmins)
 
@@ -103,8 +103,8 @@ A published version never changes: publish a new version instead.
   URLs are recomputed from the storage on every run (manifest written last, leftovers removed after).
   The SDK of each BigBlueButton line is read from the newest tag of the line (stable before
   pre-release, from 3.0 on) in `bigbluebutton/bigbluebutton`; if GitHub cannot be read, nothing is written.
-- `pages`: the showcase, generated from the same catalog. It is frozen while on Pages: fixes of visible
-  defects only.
+- `pages`: the showcase, generated from the same catalog. Minimal upkeep: fixes of visible defects only,
+  no new feature, no test of its own, no data format of its own (it reads `catalog.json`).
 
 Nothing runs on a schedule: a new BigBlueButton release, or a change made directly in the storage,
 shows up on the next Publish (run it by hand). If the bot merged a PR but failed to dispatch Publish,

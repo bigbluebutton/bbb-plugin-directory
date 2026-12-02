@@ -1,5 +1,5 @@
 // Reads: catalog.json (--catalog). Writes: the static showcase for GitHub Pages (--out): index, one page per plugin, a copy of the catalog.
-// Frozen while it stays on Pages: only fixes of visible defects, no new feature, no test, no data format of its own.
+// Minimal upkeep: only fixes of visible defects, no new feature, no test, no data format of its own.
 // Fails: when the catalog file is missing or is not JSON.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
