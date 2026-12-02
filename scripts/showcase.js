@@ -37,13 +37,15 @@ h2 { font-size: 1.3rem; margin: 0 0 1rem; }
 .meta span { margin-right: 1.2rem; }
 .label { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .chip, .badge { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: .1rem .7rem; margin: .2rem .3rem 0 0; font-size: .85rem; background: var(--card); }
-.badge.status { color: var(--ok); border-color: var(--ok); vertical-align: middle; font-size: .8rem; }
+.badge.status { vertical-align: middle; font-size: .8rem; }
+.badge.status.ok { color: var(--ok); border-color: var(--ok); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.3rem; margin-bottom: 1.5rem; min-width: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: .2rem; background: var(--bg); padding: .25rem; border-radius: 10px; }
 .tabs > input { position: absolute; opacity: 0; }
 .tabs > label { display: inline-block; padding: .45rem .9rem; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.tabs > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tabs > input:checked + label { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
 .tabs > .panel { display: none; order: 1; width: 100%; padding: .8rem .2rem 0; background: var(--card); }
 .tabs > input:checked + label + .panel { display: block; }
@@ -162,7 +164,7 @@ ${routes.map(([name, version]) => `<div><span>${escapeHtml(name)}</span><b>v${es
   const meta = [latest && `<span>Latest <b>v${escapeHtml(latest.version)}</b></span><span>Requires SDK <b>${escapeHtml(latest.requiredSdkVersion)}</b></span>`,
     `<a href="${escapeHtml(plugin.repository)}">${escapeHtml(plugin.repository.replace(/^https:\/\//, ''))} ↗</a>`].filter(Boolean).join('');
   const body = `<p class="muted"><a href="../index.html">Catalog</a> / ${escapeHtml(shortName(plugin.id))}</p>
-<div class="head"><div><h1>${escapeHtml(title(plugin.id))} <span class="badge status">${escapeHtml(STATUS_LABEL[plugin.status] ?? plugin.status)}</span></h1>
+<div class="head"><div><h1>${escapeHtml(title(plugin.id))} <span class="badge status${stable ? ' ok' : ''}">${escapeHtml(STATUS_LABEL[plugin.status] ?? plugin.status)}</span></h1>
 <p>${escapeHtml(plugin.description)}</p><p class="meta">${meta}</p></div>
 <div><div class="label">Maintainers</div>${plugin.maintainers.map((m) => `<a class="chip" href="https://github.com/${escapeHtml(m)}">@${escapeHtml(m)}</a>`).join('')}</div></div>
 <div class="grid"><div>
