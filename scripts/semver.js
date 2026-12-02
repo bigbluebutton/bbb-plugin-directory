@@ -1,8 +1,6 @@
-// npm-style semver, kept in parity with the server's own range evaluator
-// (akka-bbb-apps/src/main/scala/org/bigbluebutton/core/util/SemverRange.scala).
-// The directory decides which plugin version a stable URL serves; if it judged
-// compatibility differently from the server, a stable URL could serve a plugin
-// that the server then refuses to load.
+// Reads: versions and npm-style ranges. Writes: nothing (pure functions, imported by the other scripts).
+// Port of the server's SemverRange.scala, so the directory decides compatibility exactly as bbb-web does.
+// Fails: parseVersion and assertValidRange throw on input the server would reject.
 
 // Like the server, a full version has no "v" prefix ("v1.0.0" is rejected).
 const VERSION_PATTERN =
@@ -32,13 +30,6 @@ export function isValidVersion(raw) {
   } catch {
     return false;
   }
-}
-
-/** Canonical form: drops a leading "v" (as used in git tags) and build metadata. */
-export function normalizeVersion(raw) {
-  const v = parseVersion(String(raw).trim().replace(/^v/, ''));
-  const core = `${v.major}.${v.minor}.${v.patch}`;
-  return v.preRelease.length ? `${core}-${v.preRelease.join('.')}` : core;
 }
 
 function compareIdentifiers(a, b) {
@@ -212,14 +203,8 @@ export function assertValidRange(range) {
  * Name of the SDK line a version belongs to, as the server computes it for
  * %%HTML5_PLUGIN_SDK_MAIN_VERSION%% (PluginUtils.getPluginSdkMainVersion):
  * every 0.x minor is a line of its own; from 1.0 on the major alone.
- */
+/** SDK line of a version, as %%HTML5_PLUGIN_SDK_MAIN_VERSION%%: "0.<minor>" below 1.0, the major from 1.0 on. */
 export function sdkLineOf(versionString) {
   const v = parseVersion(versionString);
   return v.major === 0 ? `0.${v.minor}` : String(v.major);
-}
-
-/** "4.0" for "4.0.4", as the server computes it for %%BBB_MAIN_VERSION%%. */
-export function mainVersionOf(versionString) {
-  const v = parseVersion(versionString);
-  return `${v.major}.${v.minor}`;
 }

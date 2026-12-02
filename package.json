@@ -1,6 +1,6 @@
 {
   "name": "bbb-plugin-directory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Official BigBlueButton plugin directory: catalog, central build and publishing.",
   "type": "module",
@@ -8,11 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test 'tests/**/*.test.js'",
-    "validate": "node src/cli/validate-repo.js"
-  },
-  "dependencies": {
-    "@aws-sdk/client-s3": "3.937.0",
-    "ajv": "8.17.1"
+    "test": "node --test 'scripts/*.test.js'",
+    "validate": "node scripts/validate.js"
   }
 }
