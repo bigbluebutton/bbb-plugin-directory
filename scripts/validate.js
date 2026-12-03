@@ -28,10 +28,13 @@ for (const id of readdirSync('plugins', { withFileTypes: true }).filter((e) => e
     const release = read(`${dir}/release.json`);
     if (release && !isValidVersion(release.version)) errors.push(`${dir}/release.json: version ${JSON.stringify(release.version)} is not a semver version`);
     if (release && !/^[0-9a-f]{40}$/.test(release.commit ?? '')) errors.push(`${dir}/release.json: commit must be 40 lowercase hex characters`);
+    const errorsBefore = errors.length;
     const history = existsSync(`${dir}/history.json`) ? read(`${dir}/history.json`) : null;
+    // Parsed: the file exists and read() added no error (null, false, 0 and "" are parsed values too).
+    const parsed = existsSync(`${dir}/history.json`) && errors.length === errorsBefore;
     const releases = history?.releases;
-    if (history && !(Array.isArray(releases) && releases.length)) errors.push(`${dir}/history.json: must be { "releases": [ { version, commit }, ... ] } with at least one entry`);
-    else if (history) {
+    if (parsed && !(Array.isArray(releases) && releases.length)) errors.push(`${dir}/history.json: must be { "releases": [ { version, commit }, ... ] } with at least one entry`);
+    else if (parsed) {
       releases.forEach((entry, i) => {
         if (!isValidVersion(entry?.version)) errors.push(`${dir}/history.json: entry ${i + 1}: version ${JSON.stringify(entry?.version)} is not a semver version`);
         if (!/^[0-9a-f]{40}$/.test(entry?.commit ?? '')) errors.push(`${dir}/history.json: entry ${i + 1}: commit must be 40 lowercase hex characters`);
