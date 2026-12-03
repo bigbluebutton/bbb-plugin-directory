@@ -27,4 +27,5 @@ jobs:
           if [ "$(printf '%s\n' "$changed" | grep -c .)" -ne 1 ]; then
             echo "::error::A deploy PR changes the release.json of exactly one plugin"; exit 1
           fi
-          node scripts/build.js --plugin "$(echo "$changed" | cut -d/ -f2)" --out out/publication
+          id=$(echo "$changed" | cut -d/ -f2)
+          node scripts/build.js --plugin "$id" --version "$(node -p "require('./plugins/$id/release.json').version")" --out out/publication

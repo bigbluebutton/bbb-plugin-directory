@@ -1,4 +1,4 @@
-# plan (no secret) -> build of the versions still missing (no secret) -> publish (the only job with the
+# plan (no secret) -> build of the history.json versions still missing (no secret) -> publish (the only job with the
 # bucket key; idempotent) -> pages (the showcase). Dispatched by the deploy bot,
 # started by a push under plugins/ (a human merge) or by hand.
 name: Publish
@@ -16,7 +16,7 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     outputs:
-      plugins: ${{ steps.plan.outputs.plugins }}
+      builds: ${{ steps.plan.outputs.builds }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -25,16 +25,16 @@ jobs:
         with:
           node-version-file: .nvmrc
       - id: plan
-        run: echo "plugins=$(node scripts/build.js --plan)" >> "$GITHUB_OUTPUT"
+        run: echo "builds=$(node scripts/build.js --plan)" >> "$GITHUB_OUTPUT"
         env:
           PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
   build:
     needs: plan
-    if: needs.plan.outputs.plugins != '[]'
+    if: needs.plan.outputs.builds != '[]'
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.plan.outputs.plugins) }}
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,11 +44,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - run: node scripts/build.js --plugin "${{ matrix.plugin }}" --out "out/${{ matrix.plugin }}"
+      - run: node scripts/build.js --plugin "${{ matrix.plugin }}" --version "${{ matrix.version }}" --out "out/${{ matrix.plugin }}-${{ matrix.version }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: publication-${{ matrix.plugin }}
-          path: out/${{ matrix.plugin }}
+          name: publication-${{ matrix.plugin }}-${{ matrix.version }}
+          path: out/${{ matrix.plugin }}-${{ matrix.version }}
           retention-days: 90
   publish:
     needs: [plan, build]

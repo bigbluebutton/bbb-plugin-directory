@@ -6,30 +6,46 @@ import { readFileSync } from 'node:fs';
 import { isValidVersion } from './semver.js';
 
 const RELEASE_FILE = /^plugins\/(bbb-plugin-[a-z0-9]+(?:-[a-z0-9]+)*)\/release\.json$/;
+const HISTORY_FILE = /^plugins\/(bbb-plugin-[a-z0-9]+(?:-[a-z0-9]+)*)\/history\.json$/;
 const PENDING = [undefined, 'queued', 'in_progress', 'pending', 'waiting', 'requested'];
 const MARKER = '<!-- bbb-plugin-directory-bot -->';
+const sameEntry = (a, b) => a?.version === b?.version && a?.commit === b?.commit;
 
 /** Pure decision: { action: 'merge' | 'refuse' | 'wait', pluginId, reasons }. `resolveTag(repository, version)` -> { name, commit } | null. */
-export function decide({ title, files, author, base, head, verifyBuild }, resolveTag) {
+export function decide({ title, files, author, base, head, headHistory, verifyBuild }, resolveTag) {
   const refuse = (...reasons) => ({ action: 'refuse', pluginId: null, reasons });
   const reasons = [];
   if (!/^deploy:\s*\S/.test(title)) reasons.push('the title must start with "deploy:" followed by a description');
-  if (files.length !== 1) reasons.push(`a deploy PR changes exactly one file, plugins/bbb-plugin-<id>/release.json (this one changes ${files.length})`);
+  if (files.length !== 2) reasons.push(`a deploy PR changes exactly two files, plugins/bbb-plugin-<id>/release.json and plugins/bbb-plugin-<id>/history.json (this one changes ${files.length})`);
   if (files.some((f) => /(^|\/)maintainers\.json$/.test(f.filename) || /(^|\/)maintainers\.json$/.test(f.previous_filename ?? ''))) reasons.push('a deploy PR may not change a maintainers.json file');
-  const match = files.length === 1 ? RELEASE_FILE.exec(files[0].filename) : null;
-  if (files.length === 1 && !match) reasons.push(`the changed file must be plugins/bbb-plugin-<id>/release.json, not ${files[0].filename}`);
-  else if (match && !['added', 'modified'].includes(files[0].status)) reasons.push(`release.json must be added or modified, not ${files[0].status}`);
+  const releaseFile = files.find((f) => RELEASE_FILE.test(f.filename));
+  const historyFile = files.find((f) => HISTORY_FILE.test(f.filename));
+  const match = releaseFile && RELEASE_FILE.exec(releaseFile.filename);
+  if (files.length === 2) {
+    if (!releaseFile) reasons.push('the PR must change plugins/bbb-plugin-<id>/release.json');
+    if (!historyFile) reasons.push('the PR must change plugins/bbb-plugin-<id>/history.json');
+    if (releaseFile && historyFile && HISTORY_FILE.exec(historyFile.filename)[1] !== match[1]) reasons.push('release.json and history.json must belong to the same plugin');
+    for (const f of [releaseFile, historyFile]) if (f && !['added', 'modified'].includes(f.status)) reasons.push(`${f.filename} must be added or modified, not ${f.status}`);
+  }
   if (reasons.length) return refuse(...reasons);
 
   if (!base.plugin) return refuse('the plugin is not in the directory yet: it is admitted by a reviewed PR first');
   if (base.plugin.status !== 'production') reasons.push(`the plugin status is ${base.plugin.status}; only production plugins publish versions`);
   if (head instanceof Error) return refuse(...reasons, `release.json is not valid JSON: ${head.message}`);
   if (typeof head !== 'object' || head === null) return refuse(...reasons, 'release.json must be an object { version, commit }');
-  // Format first: a malformed version or commit never reaches the tag lookup.
+  // Format first: a malformed version, commit or history never reaches the tag lookup.
   if (!isValidVersion(head.version)) reasons.push(`release.json version ${JSON.stringify(head.version)} is not a semver version (like 1.2.3)`);
   if (!/^[0-9a-f]{40}$/.test(head.commit ?? '')) reasons.push('release.json commit must be the full commit hash (40 lowercase hex characters)');
+  if (headHistory instanceof Error) reasons.push(`history.json is not valid JSON: ${headHistory.message}`);
+  else if (!Array.isArray(headHistory?.releases)) reasons.push('history.json must be an object { "releases": [ { version, commit }, ... ] }');
+  else {
+    const previous = Array.isArray(base.history?.releases) ? base.history.releases : [];
+    const kept = headHistory.releases.slice(0, -1);
+    if (!sameEntry(headHistory.releases.at(-1), head)) reasons.push('the last entry of history.json must be the same { version, commit } as release.json');
+    if (kept.length !== previous.length || kept.some((entry, i) => JSON.stringify(entry) !== JSON.stringify(previous[i]))) reasons.push('history.json may only gain one entry at the end: the entries already on main must stay as they are');
+    if (previous.some((entry) => entry?.version === head.version)) reasons.push(`version ${head.version} is already in history.json`);
+  }
   if (reasons.length) return refuse(...reasons);
-  if (base.release?.version === head.version) reasons.push(`version ${head.version} is already the published release`);
   if (!base.maintainers?.maintainers?.some((login) => login.toLowerCase() === author.toLowerCase())) reasons.push(`@${author} is not listed in the plugin's maintainers.json on the main branch`);
   if (reasons.length) return refuse(...reasons);
 
@@ -86,17 +102,21 @@ async function main() {
   for (const pr of prs) {
     if (pr.draft || !pr.title.startsWith('deploy:')) { console.log(`PR ${pr.number}: not a deploy request`); continue; }
     const files = await all(`/pulls/${pr.number}/files`);
-    const dir = RELEASE_FILE.exec(files[0]?.filename ?? '')?.[0].replace(/\/release\.json$/, '');
+    const dir = files.map((f) => RELEASE_FILE.exec(f.filename)).find(Boolean)?.[0].replace(/\/release\.json$/, '');
     const baseFile = async (name) => (dir ? parse(await file(repo, `${dir}/${name}`, branch)) : null);
-    const headText = dir ? await file(pr.head.repo.full_name, `${dir}/release.json`, pr.head.sha) : null;
+    const headFile = async (name) => {
+      const text = dir ? await file(pr.head.repo.full_name, `${dir}/${name}`, pr.head.sha) : null;
+      return text === null ? new Error(`${name} not found at the PR head`) : parse(text);
+    };
     const checks = await api('GET', `/commits/${pr.head.sha}/check-runs?check_name=verify-build&filter=latest`);
     const run = (checks?.check_runs ?? []).find((r) => r.app?.slug === 'github-actions');
     const result = decide({
       title: pr.title,
       files,
       author: pr.user.login,
-      base: { plugin: await baseFile('plugin.json'), release: await baseFile('release.json'), maintainers: await baseFile('maintainers.json') },
-      head: headText === null ? new Error('release.json not found at the PR head') : parse(headText),
+      base: { plugin: await baseFile('plugin.json'), maintainers: await baseFile('maintainers.json'), history: await baseFile('history.json') },
+      head: await headFile('release.json'),
+      headHistory: await headFile('history.json'),
       verifyBuild: run && (run.status === 'completed' ? run.conclusion : run.status),
     }, resolveTag);
     console.log(`PR ${pr.number}: ${result.action} ${result.reasons.join('; ')}`);
