@@ -20,6 +20,8 @@ const title = (id) => shortName(id).split('-').map((w) => w.charAt(0).toUpperCas
 const short = (hash) => `${hash.slice(0, 6)}…${hash.slice(-6)}`;
 const configSnippet = (entries) => `pluginManifests=${JSON.stringify(entries)}`;
 
+// Install has at most 3 tabs (Pinned, Per BBB version, Per SDK line); each tab's panel and label are matched by id.
+const tabRule = (selector) => [0, 1, 2].map(selector).join(', ');
 const STYLE = `
 :root { color-scheme: light dark; --bg: #f5f6f8; --card: #fff; --text: #111827; --muted: #6b7280; --border: #e5e7eb; --accent: #1d5fd1; --ok: #15803d; --code: #0f172a; }
 @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b949e; --border: #30363d; --accent: #58a6ff; --ok: #3fb950; --code: #010409; } }
@@ -42,13 +44,13 @@ h2 { font-size: 1.3rem; margin: 0 0 1rem; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.3rem; margin-bottom: 1.5rem; min-width: 0; }
-.tabs { display: flex; flex-wrap: wrap; gap: .2rem; background: var(--bg); padding: .25rem; border-radius: 10px; }
 .tabs > input { position: absolute; opacity: 0; }
-.tabs > label { display: inline-block; padding: .45rem .9rem; border-radius: 8px; cursor: pointer; color: var(--muted); }
-.tabs > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tabs > input:checked + label { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-.tabs > .panel { display: none; order: 1; width: 100%; padding: .8rem .2rem 0; background: var(--card); }
-.tabs > input:checked + label + .panel { display: block; }
+.tablist { display: inline-flex; flex-wrap: wrap; gap: .2rem; background: var(--bg); padding: .25rem; border-radius: 10px; }
+.tablist > label { display: inline-block; padding: .45rem .9rem; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.tabs > .panel { display: none; padding: .8rem 0 0; }
+${tabRule((k) => `#tab${k}:checked ~ #panel${k}`)} { display: block; }
+${tabRule((k) => `#tab${k}:checked ~ .tablist > label[for=tab${k}]`)} { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+${tabRule((k) => `#tab${k}:focus-visible ~ .tablist > label[for=tab${k}]`)} { outline: 2px solid var(--accent); outline-offset: 2px; }
 .url { display: flex; gap: .5rem; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .5rem .5rem .8rem; }
 .url code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 button { font: inherit; font-size: .9rem; padding: .3rem .8rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); cursor: pointer; }
@@ -138,7 +140,9 @@ function pluginPage(plugin, catalog) {
       'Follows the plugin SDK line of your server: bbb-web fills <code>%%HTML5_PLUGIN_SDK_MAIN_VERSION%%</code>.'],
   ].filter(Boolean);
   const install = tabs.length ? `<section class="box"><h2>Install</h2><div class="tabs">
-${tabs.map(([name, url, entries, text], i) => `<input type="radio" name="tab" id="tab${i}"${i ? '' : ' checked'}><label for="tab${i}">${name}</label><div class="panel">
+${tabs.map((_, i) => `<input type="radio" name="tab" id="tab${i}"${i ? '' : ' checked'}>`).join('')}
+<div class="tablist">${tabs.map(([name], i) => `<label for="tab${i}">${name}</label>`).join('')}</div>
+${tabs.map(([, url, entries, text], i) => `<div class="panel" id="panel${i}">
 <p>${text}</p>
 <div class="url"><code>${escapeHtml(url)}</code><button type="button" class="copy" data-url="${escapeHtml(url)}">Copy URL</button></div>
 <p>bbb-web configuration (<code>pluginManifests</code> in <code>/etc/bigbluebutton/bbb-web.properties</code>, one line)</p>
