@@ -1,10 +1,11 @@
 # BigBlueButton Plugin Directory
 
-The official list of BigBlueButton plugins endorsed by the project. This repository builds every
-official plugin centrally, publishes the files to object storage (S3-compatible) with the sha256 of
-each version, and serves `catalog.json` from there. Plugins have no CD and hold no credentials: the
-`publish` job of this repository holds the only write key. A showcase page is generated on GitHub Pages;
-plugins and the catalog are never served from Pages.
+The official list of BigBlueButton plugins endorsed by the project, shown in the showcase at
+https://bigbluebutton.github.io/bbb-plugin-directory/. This repository builds every official plugin
+centrally, publishes the files to object storage (S3-compatible) with the sha256 of each version, and
+serves `catalog.json` from there. Plugins have no CD and hold no credentials: the `publish` job of this
+repository holds the only write key. The showcase is generated from the catalog and published on GitHub
+Pages; plugins are never served from Pages.
 
 ## Installing a plugin (sysadmins)
 
