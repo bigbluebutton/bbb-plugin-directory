@@ -35,16 +35,14 @@ const id = args.plugin;
 const plugin = readJson(`plugins/${id}/plugin.json`);
 const release = readJson(`plugins/${id}/history.json`).releases.find((entry) => entry.version === args.version);
 if (!release) throw new Error(`plugins/${id}/history.json has no entry for version ${args.version}`);
-const entry = `plugins/${id}/history.json entry ${release.version}`;
-const tagGone = 'if the tag was removed or moved on purpose, delete this entry from history.json';
 // Same lookup as bot.js (kept in both: no shared module besides semver.js).
 const names = [`v${release.version}`, release.version];
 const refs = Object.fromEntries(execFileSync('git', ['ls-remote', '--tags', plugin.repository, ...names.flatMap((t) => [`refs/tags/${t}`, `refs/tags/${t}^{}`])], { encoding: 'utf8' })
   .trim().split('\n').filter(Boolean).map((line) => line.split(/\s+/).reverse()));
 const tagName = names.find((t) => refs[`refs/tags/${t}`]);
 const tag = tagName && { name: tagName, commit: refs[`refs/tags/${tagName}^{}`] ?? refs[`refs/tags/${tagName}`] };
-if (!tag) throw new Error(`${plugin.repository} has no tag v${release.version} or ${release.version} (${entry}): ${tagGone}`);
-if (tag.commit !== release.commit) throw new Error(`tag ${tag.name} points to ${tag.commit}, not to ${release.commit} (${entry}): ${tagGone}`);
+if (!tag) throw new Error(`${plugin.repository} has no tag v${release.version} or ${release.version}`);
+if (tag.commit !== release.commit) throw new Error(`tag ${tag.name} points to ${tag.commit}, history.json says ${release.commit}`);
 
 // Never the tag (it can move): exactly the commit.
 const src = resolve(args.work, 'source');

@@ -75,12 +75,11 @@ a `requiredSdkVersion` range the server accepts, paths relative to itself, and n
    becomes `{ "version": "1.2.3", "commit": "<full commit hash the tag points to>" }`, and the same
    object is added at the end of the `releases` list of `plugins/<id>/history.json`.
 3. The `verify-build` check builds that commit without credentials, exactly as it will be published.
-4. The bot merges the PR when: the title starts with `deploy:`; it changes two files, the
-   `release.json` and `history.json` of one plugin, and no `maintainers.json`; the version is semver and
-   the commit 40 lowercase hex; the last entry of `history.json` is the new `release.json`, the entries
-   already on `main` are unchanged and none of them has that version; the plugin is `production`; you
-   are in `maintainers.json` on `main`; the tag points to the commit; `verify-build` passed. It merges
-   at the head it checked.
+4. The bot merges the PR when: the title starts with `deploy:`; it changes those two files, of one
+   plugin, and no `maintainers.json`; the version is semver and the commit 40 lowercase hex;
+   `history.json` is the one on `main` plus that object, and the version was not in it yet; the plugin is
+   `production`; you are in `maintainers.json` on `main`; the tag points to the commit; `verify-build`
+   passed. It merges at the head it checked.
    Otherwise it explains why in a comment, and a directory maintainer reviews the PR. It runs again on
    every push to the PR.
 5. Publish builds the version again at that commit, uploads it, moves the stable URLs, regenerates the
@@ -88,42 +87,37 @@ a `requiredSdkVersion` range the server accepts, paths relative to itself, and n
 
 A published version never changes: publish a new version instead.
 
-`history.json` records every deploy request that was merged, published or not: Publish builds every
-entry that has no `contract.json` in the storage yet, so a failed Publish is retried on the next run. If
-the tag of an old entry is removed or moved, Publish fails on that entry and says so; if that was on
-purpose, delete the entry in a PR (a directory maintainer reviews it). Nothing is removed from the
-storage. Removing the last entry also means setting `release.json` to the entry before it.
+`history.json` records every merged deploy request, published or not: Publish builds every entry that has
+no `contract.json` in the storage, so a failed Publish, or a version folder deleted from the storage, is
+built again on the next run. If the tag of an entry was removed or moved, its build fails: delete the
+entry in a PR, which a directory maintainer reviews (for the last one, also set `release.json` to the
+entry before it, or delete both files if it was the only one). Nothing is removed from the storage.
 
 ## How it works
 
 | Workflow | When | What | Credential |
 |---|---|---|---|
 | CI | every PR and push | `scripts/validate.js` and the tests | none |
-| Verify build | PRs changing a `release.json` | `scripts/build.js` at the requested version and commit; check `verify-build` | none |
+| Verify build | PRs changing a `release.json` | `scripts/build.js` at the requested commit; check `verify-build` | none |
 | Bot - merge deploy requests | end of CI or Verify build | `scripts/bot.js`: checks, merge, dispatches Publish | `GITHUB_TOKEN` |
 | Publish | dispatched by the bot, push to `main` under `plugins/`, by hand | `plan` -> `build` -> `publish` -> `pages` | bucket key in `publish` only |
 
 - `plan`: `build.js --plan` asks the public URL which `history.json` entries have no `contract.json`
   yet; nothing to build skips `build`.
-- `build`: one job per missing version, at the commit of its `history.json` entry, whose tag must still
-  point to that commit. The plugin is fetched at the commit (never the tag), its dependencies installed
-  with `--ignore-scripts`, and `build-bundle` run in a container without network, capabilities or
-  credentials.
+- `build`: one job per missing version. The plugin is fetched at the commit (never the tag), its
+  dependencies installed with `--ignore-scripts`, and `build-bundle` run in a container without network,
+  capabilities or credentials.
 - `publish`: idempotent. A version with `contract.json` is skipped. A version folder without
-  `contract.json` (interrupted upload) fails with the instruction to delete it and run again. So a
-  version whose whole folder was removed from the storage is built again from `history.json` and
-  uploaded; a version that lost only its `contract.json` is built again on every run and refused until
-  someone deletes its folder. Stable URLs are recomputed from the storage on every run (manifest
-  written last, leftovers removed after).
+  `contract.json` (interrupted upload) fails with the instruction to delete it and run again. Stable
+  URLs are recomputed from the storage on every run (manifest written last, leftovers removed after).
   The SDK of each BigBlueButton line is read from the newest tag of the line (stable before
   pre-release, from 3.0 on) in `bigbluebutton/bigbluebutton`; if GitHub cannot be read, nothing is written.
 - `pages`: the showcase, generated from the same catalog. Minimal upkeep: fixes of visible defects only,
   no new feature, no test of its own, no data format of its own (it reads `catalog.json`).
 
-Nothing runs on a schedule: a new BigBlueButton release, or a change made directly in the storage
-(such as a version removed from it, built again as described in `publish`), shows up on the next
-Publish (run it by hand). If the bot merged a PR but failed to dispatch Publish, run Publish by hand. A
-red Publish is safe to run again.
+Nothing runs on a schedule: a new BigBlueButton release, or a change made directly in the storage,
+shows up on the next Publish (run it by hand). If the bot merged a PR but failed to dispatch Publish,
+run Publish by hand. A red Publish is safe to run again.
 
 ## Setting up (directory maintainers)
 
@@ -144,8 +138,7 @@ red Publish is safe to run again.
 ## Development
 
 Node.js 24, no dependencies. `npm test` runs `scripts/*.test.js`; `node scripts/validate.js` checks the
-plugin folders (including that `release.json` is the last entry of `history.json`). Publishing uses the
-`aws` CLI of the runner.
+plugin folders. Publishing uses the `aws` CLI of the runner.
 
 Code rules:
 
