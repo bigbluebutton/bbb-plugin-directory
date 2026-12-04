@@ -60,6 +60,7 @@ is the repository name (`bbb-plugin-<name>`):
 plugins/<id>/plugin.json        name (as in the manifest), repository, description, status (production publishes)
 plugins/<id>/maintainers.json   { "maintainers": ["<github login>"] }: who may publish versions (code owners only)
 plugins/<id>/release.json       { "version", "commit" }: the version to publish
+plugins/<id>/history.json       { "releases": [{ "version", "commit" }, ...] }: every version requested, oldest first; the last is release.json
 ```
 
 The plugin repository must have `package-lock.json` and an `npm run build-bundle` script that writes to
@@ -70,19 +71,27 @@ a `requiredSdkVersion` range the server accepts, paths relative to itself, and n
 ## Publishing a version (plugin maintainers)
 
 1. Create the tag `v1.2.3` (or `1.2.3`) in the plugin repository.
-2. Open a PR titled `deploy: <id> 1.2.3` that changes **only** `plugins/<id>/release.json` to
-   `{ "version": "1.2.3", "commit": "<full commit hash the tag points to>" }`.
+2. Open a PR titled `deploy: <id> 1.2.3` that changes **only** two files: `plugins/<id>/release.json`
+   becomes `{ "version": "1.2.3", "commit": "<full commit hash the tag points to>" }`, and the same
+   object is added at the end of the `releases` list of `plugins/<id>/history.json`.
 3. The `verify-build` check builds that commit without credentials, exactly as it will be published.
-4. The bot merges the PR when: the title starts with `deploy:`; it changes one file, that
-   `release.json`, and no `maintainers.json`; the version is semver and the commit 40 lowercase hex; the
-   version differs from the current one; the plugin is `production`; you are in `maintainers.json` on
-   `main`; the tag points to the commit; `verify-build` passed. It merges at the head it checked.
+4. The bot merges the PR when: the title starts with `deploy:`; it changes those two files, of one
+   plugin, and no `maintainers.json`; the version is semver and the commit 40 lowercase hex;
+   `history.json` is the one on `main` plus that object, and the version was not in it yet; the plugin is
+   `production`; you are in `maintainers.json` on `main`; the tag points to the commit; `verify-build`
+   passed. It merges at the head it checked.
    Otherwise it explains why in a comment, and a directory maintainer reviews the PR. It runs again on
    every push to the PR.
 5. Publish builds the version again at that commit, uploads it, moves the stable URLs, regenerates the
    catalog and checks the manifest and bundle sha256 over the public URL.
 
 A published version never changes: publish a new version instead.
+
+`history.json` records every merged deploy request, published or not: Publish builds every entry that has
+no `contract.json` in the storage, so a failed Publish, or a version folder deleted from the storage, is
+built again on the next run. If the tag of an entry was removed or moved, its build fails: delete the
+entry in a PR, which a directory maintainer reviews (for the last one, also set `release.json` to the
+entry before it, or delete both files if it was the only one). Nothing is removed from the storage.
 
 ## How it works
 
@@ -93,8 +102,8 @@ A published version never changes: publish a new version instead.
 | Bot - merge deploy requests | end of CI or Verify build | `scripts/bot.js`: checks, merge, dispatches Publish | `GITHUB_TOKEN` |
 | Publish | dispatched by the bot, push to `main` under `plugins/`, by hand | `plan` -> `build` -> `publish` -> `pages` | bucket key in `publish` only |
 
-- `plan`: `build.js --plan` asks the public URL which releases have no `contract.json` yet; nothing to
-  build skips `build`.
+- `plan`: `build.js --plan` asks the public URL which `history.json` entries have no `contract.json`
+  yet; nothing to build skips `build`.
 - `build`: one job per missing version. The plugin is fetched at the commit (never the tag), its
   dependencies installed with `--ignore-scripts`, and `build-bundle` run in a container without network,
   capabilities or credentials.
@@ -113,9 +122,9 @@ run Publish by hand. A red Publish is safe to run again.
 ## Setting up (directory maintainers)
 
 - Team `@bigbluebutton/plugin-directory-maintainers` with write access: the code owner of everything
-  except `plugins/*/release.json` (`.github/CODEOWNERS`).
+  except `plugins/*/release.json` and `plugins/*/history.json` (`.github/CODEOWNERS`).
 - Ruleset on `main`: pull request with **0 required approvals** and **Require review from Code
-  Owners** (deploy PRs touch only an unowned file; anything else needs a maintainer); required check
+  Owners** (deploy PRs touch only unowned files; anything else needs a maintainer); required check
   `test`; no force push or deletion. `GITHUB_TOKEN` must be allowed to write (the bot merges with it).
 - Bucket readable by anyone, with CORS allowing `GET` and `HEAD` from any origin, and a key restricted
   to it. The CI never rewrites a version folder that has a `contract.json`.

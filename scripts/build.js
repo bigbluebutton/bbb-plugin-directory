@@ -1,5 +1,5 @@
-// Reads: plugins/<id>/ and the plugin repository at the release commit. Writes: --out <dir> with the build output, the manifest and contract.json.
-// `--plan` only prints, as JSON, the ids whose release has no contract.json at PUBLIC_BASE_URL yet. Holds no credential.
+// Reads: plugins/<id>/ and the plugin repository at the commit of a history.json entry. Writes: --out <dir> with the build output, the manifest and contract.json.
+// `--plan` only prints, as JSON, the { plugin, version } of history.json entries with no contract.json at PUBLIC_BASE_URL yet. Holds no credential.
 // Fails: tag not on the commit, plugin build error, or a manifest that breaks the directory contract.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -9,30 +9,32 @@ import { userInfo } from 'node:os';
 import { parseArgs } from 'node:util';
 import { assertValidRange } from './semver.js';
 
-const { values: args } = parseArgs({ options: { plan: { type: 'boolean' }, plugin: { type: 'string' }, out: { type: 'string' }, work: { type: 'string', default: 'work' } } });
+const { values: args } = parseArgs({ options: { plan: { type: 'boolean' }, plugin: { type: 'string' }, version: { type: 'string' }, out: { type: 'string' }, work: { type: 'string', default: 'work' } } });
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 if (args.plan) {
   const base = process.env.PUBLIC_BASE_URL?.replace(/\/+$/, '');
   if (!base) throw new Error('PUBLIC_BASE_URL is required');
   const missing = [];
-  for (const id of readdirSync('plugins').filter((id) => existsSync(`plugins/${id}/release.json`)).sort()) {
-    const { version } = readJson(`plugins/${id}/release.json`);
-    const { status } = await fetch(`${base}/${id}/${version}/contract.json`, { method: 'HEAD', cache: 'no-store' });
-    // A bucket that does not list its keys answers 403 for a missing one.
-    if (status === 403 || status === 404) missing.push(id);
-    else if (status !== 200) throw new Error(`${id} ${version}: contract.json answered HTTP ${status}`);
+  for (const id of readdirSync('plugins').filter((id) => existsSync(`plugins/${id}/history.json`)).sort()) {
+    for (const { version } of readJson(`plugins/${id}/history.json`).releases) {
+      const { status } = await fetch(`${base}/${id}/${version}/contract.json`, { method: 'HEAD', cache: 'no-store' });
+      // A bucket that does not list its keys answers 403 for a missing one.
+      if (status === 403 || status === 404) missing.push({ plugin: id, version });
+      else if (status !== 200) throw new Error(`${id} ${version}: contract.json answered HTTP ${status}`);
+    }
   }
   console.log(JSON.stringify(missing));
   process.exit(0);
 }
 
-if (!args.plugin || !args.out) throw new Error('--plugin <id> --out <dir> (or --plan) are required');
+if (!args.plugin || !args.version || !args.out) throw new Error('--plugin <id> --version <version> --out <dir> (or --plan) are required');
 const run = (cmd, list) => { console.log(`$ ${cmd} ${list.join(' ')}`); execFileSync(cmd, list, { stdio: 'inherit' }); };
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const id = args.plugin;
 const plugin = readJson(`plugins/${id}/plugin.json`);
-const release = readJson(`plugins/${id}/release.json`);
+const release = readJson(`plugins/${id}/history.json`).releases.find((entry) => entry.version === args.version);
+if (!release) throw new Error(`plugins/${id}/history.json has no entry for version ${args.version}`);
 // Same lookup as bot.js (kept in both: no shared module besides semver.js).
 const names = [`v${release.version}`, release.version];
 const refs = Object.fromEntries(execFileSync('git', ['ls-remote', '--tags', plugin.repository, ...names.flatMap((t) => [`refs/tags/${t}`, `refs/tags/${t}^{}`])], { encoding: 'utf8' })
@@ -40,7 +42,7 @@ const refs = Object.fromEntries(execFileSync('git', ['ls-remote', '--tags', plug
 const tagName = names.find((t) => refs[`refs/tags/${t}`]);
 const tag = tagName && { name: tagName, commit: refs[`refs/tags/${tagName}^{}`] ?? refs[`refs/tags/${tagName}`] };
 if (!tag) throw new Error(`${plugin.repository} has no tag v${release.version} or ${release.version}`);
-if (tag.commit !== release.commit) throw new Error(`tag ${tag.name} points to ${tag.commit}, release.json says ${release.commit}`);
+if (tag.commit !== release.commit) throw new Error(`tag ${tag.name} points to ${tag.commit}, history.json says ${release.commit}`);
 
 // Never the tag (it can move): exactly the commit.
 const src = resolve(args.work, 'source');
@@ -69,7 +71,7 @@ const relativeError = (field, value) => {
   return existsSync(join(dist, value.split('?')[0])) ? null : `${field} ${value} is not in the build output`;
 };
 if (manifest.name !== plugin.name) errors.push(`manifest name is ${manifest.name}, plugin.json says ${plugin.name}`);
-if (manifest.version !== release.version) errors.push(`manifest version is ${manifest.version ?? 'missing'}, release.json asks for ${release.version}`);
+if (manifest.version !== release.version) errors.push(`manifest version is ${manifest.version ?? 'missing'}, history.json asks for ${release.version}`);
 if (manifest.javascriptEntrypointIntegrity !== undefined) errors.push('remove javascriptEntrypointIntegrity: the browser cannot check it on a bundle from another origin yet');
 try { assertValidRange(manifest.requiredSdkVersion); } catch { errors.push(`requiredSdkVersion ${JSON.stringify(manifest.requiredSdkVersion)} is not a range the server accepts`); }
 for (const error of [relativeError('javascriptEntrypointUrl', manifest.javascriptEntrypointUrl),

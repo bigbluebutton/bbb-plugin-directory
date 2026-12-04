@@ -24,12 +24,7 @@ export function parseVersion(raw) {
 }
 
 export function isValidVersion(raw) {
-  try {
-    parseVersion(raw);
-    return true;
-  } catch {
-    return false;
-  }
+  return typeof raw === 'string' && VERSION_PATTERN.test(raw);
 }
 
 function compareIdentifiers(a, b) {
