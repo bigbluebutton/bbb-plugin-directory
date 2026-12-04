@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginReactionStack",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-reaction-stack",
+  "description": "This plugin adds a different view for user reactions.",
+  "status": "production"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DecreaseVolumeOnSpeak",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-decrease-volume-on-speak",
+  "description": "Decreases the volume of external videos when a user is speaking in the session.",
+  "status": "production"
+}

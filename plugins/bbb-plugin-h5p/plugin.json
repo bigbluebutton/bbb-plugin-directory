@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginH5p",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-h5p",
+  "description": "Expands the types of activities supported by BigBlueButton by integrating H5P interactive content, such as crosswords and drag-and-drop exercises, into sessions.",
+  "status": "production"
+}

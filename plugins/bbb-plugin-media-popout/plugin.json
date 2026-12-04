@@ -1,0 +1,6 @@
+{
+  "name": "MediaPopoutPlugin",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-media-popout",
+  "description": "This plugin adds a button in the top right corner of Webcams and Screenshare to allow the video stream to be opened in a new window.",
+  "status": "production"
+}

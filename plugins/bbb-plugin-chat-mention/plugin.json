@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginChatMention",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-chat-mention",
+  "description": "The chat mention helps to draw a user's attention to a portion of the chat, highlighting their name.",
+  "status": "production"
+}

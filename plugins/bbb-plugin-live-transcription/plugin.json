@@ -1,0 +1,6 @@
+{
+  "name": "LiveTranscriptionPlugin",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-live-transcription",
+  "description": "This plugin adds a panel displaying the transcription generated from users who opted in having their browser auto-generate captions from their audio.",
+  "status": "production"
+}

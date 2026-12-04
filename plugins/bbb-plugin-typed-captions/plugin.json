@@ -1,0 +1,6 @@
+{
+  "name": "TypedCaptions",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-typed-captions",
+  "description": "Implements a feature allowing users to type captions during a session, displaying them at the bottom of the presentation area, enhancing accessibility for participants.",
+  "status": "production"
+}
