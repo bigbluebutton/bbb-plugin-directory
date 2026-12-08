@@ -1,0 +1,6 @@
+{
+  "name": "GenericLinkShare",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-generic-link-share",
+  "description": "Allows the presenter to display a web page to all viewers inside a session, supporting content that can be rendered in an iFrame, such as videos or documents.",
+  "status": "production"
+}

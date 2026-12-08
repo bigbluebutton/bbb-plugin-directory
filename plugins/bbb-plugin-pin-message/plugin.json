@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginPinMessage",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-pin-message",
+  "description": "This plugin adds the capability to pin a chat message.",
+  "status": "production"
+}

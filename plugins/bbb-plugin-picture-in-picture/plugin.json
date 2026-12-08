@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginPictureInPicture",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-picture-in-picture",
+  "description": "This plugin adds the capability to view the BigBlueButton session while working in other contexts.",
+  "status": "production"
+}

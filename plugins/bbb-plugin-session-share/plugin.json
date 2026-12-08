@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginSessionShare",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-session-share",
+  "description": "Enables users to share the current session by providing options to share the session link or invite other users directly.",
+  "status": "production"
+}

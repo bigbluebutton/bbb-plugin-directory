@@ -1,0 +1,6 @@
+{
+  "name": "BbbPluginTour",
+  "repository": "https://github.com/bigbluebutton/bbb-plugin-tour",
+  "description": "This plugin adds a button in the options dropdown menu to start a Tour to guide the user through some of the features of BigBlueButton.",
+  "status": "production"
+}
